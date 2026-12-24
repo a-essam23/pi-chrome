@@ -2,6 +2,10 @@
 
 All notable user-facing changes to `pi-chrome`.
 
+## Unreleased
+
+- **Always-on mode.** Set `alwaysOn: true` in `~/.pi/agent/configs/chrome.json` to authorize every Pi process at startup, including workers and subagents. `/chrome revoke` still locks the current session; `/chrome` reports the grant as always-on.
+
 ## 0.15.58 — 2026-12-11
 
 - **Empty `targetId` no longer means tab 0.** Models that fill every optional field sent `targetId: ""`, which became tab id 0 and failed with "No Chrome tab with id 0". Empty or whitespace target fields now count as omitted (in Pi and in the extension), so the call uses the session's automation tab.
