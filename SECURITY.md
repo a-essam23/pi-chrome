@@ -15,7 +15,7 @@ Open a GitHub issue prefixed with `[security]` at https://github.com/tianrendong
 
 - Never exfiltrate page state to the network. All communication is loopback (`127.0.0.1`).
 - Surface every action with an honest result envelope so the agent can't silently do the wrong thing.
-- Keep Chrome control locked until the user explicitly runs `/chrome authorize` in the current Pi session.
+- Keep Chrome control locked until the user explicitly runs `/chrome authorize` in the current Pi session, unless the user opts into always-on mode in `~/.pi/agent/configs/chrome.json`.
 - Reject browser-origin command requests to the loopback bridge so ordinary web pages cannot use CORS to drive Chrome.
 
 ## The companion extension
@@ -26,7 +26,7 @@ The Chrome extension under `extensions/chrome-profile-bridge/browser-extension/`
 
 - Loopback bridge only. No remote port. No telemetry.
 - Chrome real input layer for interactive controls.
-- Chrome control locked by default; `/chrome authorize` unlocks current Pi session after terminal confirmation, `/chrome revoke` locks it again.
+- Chrome control locked by default; `/chrome authorize` unlocks current Pi session after terminal confirmation, `/chrome revoke` locks it again. Setting `alwaysOn: true` in `~/.pi/agent/configs/chrome.json` unlocks every Pi process at startup, including workers and subagents; only set it if you trust every Pi session on this machine.
 - `chrome_cdp` sends raw Chrome DevTools Protocol commands to a tab. It is locked behind `/chrome authorize` like every other tool, but it is not filtered against a safe list. Background mode blocks only its explicit focus methods (`Page.bringToFront`, `Target.activateTarget`).
 - Hard background mode is on by default: tools cannot override it to explicitly focus windows or activate tabs. `/chrome background off` allows foreground/watch mode. This is not a security sandbox: trusted input, page scripts, native prompts, and Chrome/OS behavior can still affect focus.
 

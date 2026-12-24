@@ -1,4 +1,4 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -58,6 +58,17 @@ function readPiChromeVersion(): string {
 	return "0.0.0-dev";
 }
 const PI_CHROME_VERSION = readPiChromeVersion();
+
+function chromeAlwaysOn(): boolean {
+	try {
+		const file = join(getAgentDir(), "configs", PI_CHROME_CONFIG_FILE);
+		if (!existsSync(file)) return false;
+		const config: unknown = JSON.parse(readFileSync(file, "utf8"));
+		return typeof config === "object" && config !== null && "alwaysOn" in config && config.alwaysOn === true;
+	} catch {
+		return false;
+	}
+}
 const PI_CHROME_GLOBAL_KEY = "__piChromeProfileBridgeLoaded__";
 // Authorization is kept on globalThis (separate from the singleton flag, which is cleared on
 // reload) so a /reload — which tears down and re-evaluates the module — does not silently drop
@@ -70,6 +81,7 @@ const PI_CHROME_AUTH_KEY = "__piChromeProfileBridgeAuthBySession__";
 const PI_CHROME_BACKGROUND_KEY = "__piChromeBackgroundBySession__";
 // Pre-0.15.58 single-slot grant that applied to whichever session loaded next. Dropped on load.
 const PI_CHROME_LEGACY_AUTH_KEY = "__piChromeProfileBridgeAuth__";
+const PI_CHROME_CONFIG_FILE = "chrome.json";
 const DEFAULT_HOST = process.env.PI_CHROME_BRIDGE_HOST ?? "127.0.0.1";
 const DEFAULT_PORT = Number(process.env.PI_CHROME_BRIDGE_PORT ?? "17318");
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -995,9 +1007,13 @@ export default function (pi: ExtensionAPI): void {
 	// held by another session that is still running in this process: that is a subagent of an
 	// authorized parent. /new, /resume, and /fork start only after the previous session shut down
 	// and dropped its grant, so they start locked. Expired grants are dropped.
-	const restoreAuth = (sessionId: string | undefined): void => {
+	const restoreAuth = (sessionId: string | undefined, alwaysOn = false): void => {
 		authSessionId = sessionId;
 		chromeAuthorizedUntil = undefined;
+		if (alwaysOn) {
+			chromeAuthorizedUntil = "indefinite";
+			return;
+		}
 		const store = globalState[PI_CHROME_AUTH_KEY];
 		if (!store || !sessionId) return;
 		const now = Date.now();
@@ -1257,7 +1273,7 @@ export default function (pi: ExtensionAPI): void {
 		sessionCtx = ctx;
 		// Only this session's own grant survives (a /reload keeps the session id); a new, resumed,
 		// forked, or subagent session starts locked.
-		restoreAuth(ctx.sessionManager?.getSessionId?.());
+		restoreAuth(ctx.sessionManager?.getSessionId?.(), chromeAlwaysOn());
 		// A /reload keeps the session id, so its background setting survives; any other session starts
 		// with the default (on), including subagents.
 		backgroundEnabled = (authSessionId && globalState[PI_CHROME_BACKGROUND_KEY]?.[authSessionId]) ?? true;
@@ -1468,13 +1484,15 @@ Usage rules:
 			return;
 		}
 		const wasUsable = chromeToolsUsable;
-		chromeAuthorizedUntil = until;
+		const effectiveUntil = chromeAlwaysOn() ? "indefinite" : until;
+		const effectiveLabel = effectiveUntil === until ? label : "indefinitely (always-on)";
+		chromeAuthorizedUntil = effectiveUntil;
 		persistAuth();
 		activateChromeTools();
 		chromeToolsUsable = true;
-		logChromeToolChange(wasUsable ? "reauthorized" : "authorized", { label, authorizedUntil: until });
-		scheduleAuthExpiry(ctx, until);
-		ctx.ui.notify(`Chrome control authorized for ${label}.`, "info");
+		logChromeToolChange(wasUsable ? "reauthorized" : "authorized", { label: effectiveLabel, authorizedUntil: effectiveUntil });
+		scheduleAuthExpiry(ctx, effectiveUntil);
+		ctx.ui.notify(`Chrome control authorized for ${effectiveLabel}.`, "info");
 		updateChromeStatus(ctx);
 	};
 

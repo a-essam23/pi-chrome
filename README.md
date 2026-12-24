@@ -76,7 +76,7 @@ Run `/chrome revoke` when finished. Use `/chrome authorize` again whenever you w
 
 ## Safety
 
-- **Per-session approval.** Pi's Chrome tools require `/chrome authorize`. `/chrome revoke` locks them and requests cleanup of that session's owned automation tabs. Cleanup preserves existing user tabs.
+- **Per-session approval.** Pi's Chrome tools require `/chrome authorize`. `/chrome revoke` locks them and requests cleanup of that session's owned automation tabs. Cleanup preserves existing user tabs. Set `alwaysOn: true` in `~/.pi/agent/configs/chrome.json` to authorize every Pi process at startup instead; see [Always-on mode](#always-on-mode).
 - **Separate targets by default.** Page actions without an explicit target use a session-owned automation window or tab. The agent targets an existing tab only when you clearly want it to work in that tab.
 - **Local transport, not a sandbox.** The bridge binds to `127.0.0.1:17318` and rejects browser-origin command requests. It does not authenticate arbitrary non-browser local callers; it is not protection against hostile processes on your machine.
 - **Background mode:** `/chrome background on` (default) blocks pi-chrome tools from directly bringing Chrome to the front or switching your selected tab. Use `/chrome background off` to allow those actions, and `/chrome background status` to check the setting.
@@ -103,6 +103,16 @@ If page inspection or evaluation is blocked, use screenshots and coordinate inpu
 ```
 
 Bare `/chrome` checks the connection without running page probes. Use `/chrome doctor` for version and page checks, troubleshooting hints, and authorization/background state.
+
+### Always-on mode
+
+By default each Pi process starts locked and needs `/chrome authorize`. To authorize every Pi process at startup, including workers and subagents, create `~/.pi/agent/configs/chrome.json`:
+
+```json
+{ "alwaysOn": true }
+```
+
+Every session then starts as if `/chrome authorize indefinite` ran. `/chrome revoke` still locks the current session until it reloads or restarts; set `alwaysOn` to `false` or delete the file to return to per-session approval.
 
 Tool parameters are documented inline in Pi. See [architecture](./docs/ARCHITECTURE.md) for target ownership, screenshot behavior, and background-policy details.
 
