@@ -15,7 +15,7 @@ Open a GitHub issue prefixed with `[security]` at https://github.com/tianrendong
 
 - Never exfiltrate page state to the network. All communication is loopback (`127.0.0.1`).
 - Surface every action with an honest result envelope so the agent can't silently do the wrong thing.
-- Keep Chrome control locked until the user explicitly runs `/chrome authorize` in the current Pi session.
+- Keep Chrome control locked until the user explicitly runs `/chrome authorize` in the current Pi session, unless the user opts into always-on mode in `~/.pi/agent/configs/chrome.json`.
 - Reject browser-origin command requests to the loopback bridge so ordinary web pages cannot use CORS to drive Chrome.
 
 ## The companion extension

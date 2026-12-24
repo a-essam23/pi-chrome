@@ -64,11 +64,7 @@ function chromeAlwaysOn(): boolean {
 		const file = join(getAgentDir(), "configs", PI_CHROME_CONFIG_FILE);
 		if (!existsSync(file)) return false;
 		const config: unknown = JSON.parse(readFileSync(file, "utf8"));
-		return (
-			typeof config === "object" &&
-			config !== null &&
-			(config as { alwaysOn?: unknown }).alwaysOn === true
-		);
+		return typeof config === "object" && config !== null && "alwaysOn" in config && config.alwaysOn === true;
 	} catch {
 		return false;
 	}
@@ -1011,10 +1007,10 @@ export default function (pi: ExtensionAPI): void {
 	// held by another session that is still running in this process: that is a subagent of an
 	// authorized parent. /new, /resume, and /fork start only after the previous session shut down
 	// and dropped its grant, so they start locked. Expired grants are dropped.
-	const restoreAuth = (sessionId: string | undefined): void => {
+	const restoreAuth = (sessionId: string | undefined, alwaysOn = false): void => {
 		authSessionId = sessionId;
 		chromeAuthorizedUntil = undefined;
-		if (typeof chromeAlwaysOn === "function" && chromeAlwaysOn()) {
+		if (alwaysOn) {
 			chromeAuthorizedUntil = "indefinite";
 			return;
 		}
@@ -1132,10 +1128,7 @@ export default function (pi: ExtensionAPI): void {
 	};
 
 	const authSummary = (): string => {
-		if (chromeAuthorizedUntil === "indefinite")
-			return typeof chromeAlwaysOn === "function" && chromeAlwaysOn()
-				? "authorized indefinitely (always-on)"
-				: "authorized indefinitely";
+		if (chromeAuthorizedUntil === "indefinite") return "authorized indefinitely";
 		if (typeof chromeAuthorizedUntil === "number") {
 			const remainingMs = chromeAuthorizedUntil - Date.now();
 			if (remainingMs > 0) return `authorized for ~${Math.ceil(remainingMs / 60_000)}m`;
@@ -1280,7 +1273,7 @@ export default function (pi: ExtensionAPI): void {
 		sessionCtx = ctx;
 		// Only this session's own grant survives (a /reload keeps the session id); a new, resumed,
 		// forked, or subagent session starts locked.
-		restoreAuth(ctx.sessionManager?.getSessionId?.());
+		restoreAuth(ctx.sessionManager?.getSessionId?.(), chromeAlwaysOn());
 		// A /reload keeps the session id, so its background setting survives; any other session starts
 		// with the default (on), including subagents.
 		backgroundEnabled = (authSessionId && globalState[PI_CHROME_BACKGROUND_KEY]?.[authSessionId]) ?? true;
@@ -1491,13 +1484,15 @@ Usage rules:
 			return;
 		}
 		const wasUsable = chromeToolsUsable;
-		chromeAuthorizedUntil = until;
+		const effectiveUntil = chromeAlwaysOn() ? "indefinite" : until;
+		const effectiveLabel = effectiveUntil === until ? label : "indefinitely (always-on)";
+		chromeAuthorizedUntil = effectiveUntil;
 		persistAuth();
 		activateChromeTools();
 		chromeToolsUsable = true;
-		logChromeToolChange(wasUsable ? "reauthorized" : "authorized", { label, authorizedUntil: until });
-		scheduleAuthExpiry(ctx, until);
-		ctx.ui.notify(`Chrome control authorized for ${label}.`, "info");
+		logChromeToolChange(wasUsable ? "reauthorized" : "authorized", { label: effectiveLabel, authorizedUntil: effectiveUntil });
+		scheduleAuthExpiry(ctx, effectiveUntil);
+		ctx.ui.notify(`Chrome control authorized for ${effectiveLabel}.`, "info");
 		updateChromeStatus(ctx);
 	};
 

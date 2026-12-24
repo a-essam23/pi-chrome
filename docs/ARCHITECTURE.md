@@ -75,7 +75,7 @@ Bridge connection alone is not enough. Chrome control stays locked until current
 /chrome authorize
 ```
 
-Authorization expires after configured duration, on `/chrome revoke`, or when Pi exits. Setting `alwaysOn: true` in `~/.pi/agent/configs/chrome.json` authorizes every Pi process at startup, including workers and subagents, until `/chrome revoke` is run in that process.
+Authorization expires after configured duration, on `/chrome revoke`, or when Pi exits. Setting `alwaysOn: true` in `~/.pi/agent/configs/chrome.json` authorizes every Pi process at startup, including workers and subagents; `/chrome revoke` locks the current session until it reloads or restarts.
 
 ## Unpacked extension choice
 
